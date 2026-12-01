@@ -356,7 +356,8 @@ let TiendaController = class TiendaController {
         this.tienda = tienda;
     }
     listarTiendas(tenantId, req) {
-        return this.tienda.listarTiendas(tenantId, req.user.rol.nombre === 'mesero');
+        const rol = req.user.rol.nombre;
+        return this.tienda.listarTiendas(tenantId, rol === 'mesero' || rol === 'cajero');
     }
     crearTienda(dto, tenantId) {
         return this.tienda.crearTienda(dto, tenantId);
@@ -416,7 +417,7 @@ let TiendaController = class TiendaController {
 exports.TiendaController = TiendaController;
 __decorate([
     (0, common_1.Get)('tiendas'),
-    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'mesero', 'cajero'),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
@@ -544,7 +545,7 @@ __decorate([
 ], TiendaController.prototype, "eliminarVariante", null);
 __decorate([
     (0, common_1.Get)('catalogo'),
-    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'mesero', 'cajero'),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __param(1, (0, common_1.Query)('id_tienda')),
     __metadata("design:type", Function),
@@ -553,7 +554,7 @@ __decorate([
 ], TiendaController.prototype, "catalogo", null);
 __decorate([
     (0, common_1.Get)('venta/abiertas'),
-    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'mesero', 'cajero'),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __param(1, (0, common_1.Query)('id_tienda')),
     __metadata("design:type", Function),
@@ -562,7 +563,7 @@ __decorate([
 ], TiendaController.prototype, "ventasAbiertas", null);
 __decorate([
     (0, common_1.Post)('venta/abrir'),
-    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, current_tenant_decorator_1.CurrentTenantId)()),

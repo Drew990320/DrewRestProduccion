@@ -17,6 +17,7 @@ class ImprimirPrecuentaDto {
     factura_con_copia;
     id_detalles;
     detalles_cobro;
+    precuenta_parcial;
     sin_impoconsumo;
 }
 exports.ImprimirPrecuentaDto = ImprimirPrecuentaDto;
@@ -38,6 +39,11 @@ __decorate([
     (0, class_transformer_1.Type)(() => detalle_cobro_dto_1.DetalleCobroDto),
     __metadata("design:type", Array)
 ], ImprimirPrecuentaDto.prototype, "detalles_cobro", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], ImprimirPrecuentaDto.prototype, "precuenta_parcial", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsBoolean)(),

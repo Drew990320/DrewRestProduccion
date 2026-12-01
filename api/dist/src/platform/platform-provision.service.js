@@ -56,16 +56,17 @@ let PlatformProvisionService = class PlatformProvisionService {
         await this.ensureRoles();
     }
     async ensureRoles() {
-        const existing = await this.prisma.rol.count();
-        if (existing > 0)
-            return;
-        await this.prisma.rol.createMany({
-            data: [
-                { nombre: 'mesero', descripcion: 'Toma pedidos y factura' },
-                { nombre: 'chef', descripcion: 'Vista cocina' },
-                { nombre: 'admin', descripcion: 'Administración' },
-            ],
-        });
+        const roles = [
+            { nombre: 'mesero', descripcion: 'Toma pedidos y factura' },
+            { nombre: 'chef', descripcion: 'Vista cocina' },
+            { nombre: 'admin', descripcion: 'Administración' },
+            { nombre: 'cajero', descripcion: 'Caja y resumen operativo, sin configuración' },
+        ];
+        for (const rol of roles) {
+            const ya = await this.prisma.rol.findFirst({ where: { nombre: rol.nombre } });
+            if (!ya)
+                await this.prisma.rol.create({ data: rol });
+        }
     }
     async provision(dto, opts) {
         const slug = dto.slug.trim().toLowerCase();

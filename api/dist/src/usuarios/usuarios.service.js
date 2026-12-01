@@ -91,25 +91,26 @@ let UsuariosService = class UsuariosService {
         });
     }
     async crearMesero(dto, tenantId) {
-        const rolMesero = await this.prisma.rol.findFirst({
-            where: { nombre: 'mesero' },
+        const nombreRol = dto.rol === 'cajero' ? 'cajero' : 'mesero';
+        const rol = await this.prisma.rol.findFirst({
+            where: { nombre: nombreRol },
         });
-        if (!rolMesero) {
-            throw new common_1.NotFoundException('Rol mesero no configurado');
+        if (!rol) {
+            throw new common_1.NotFoundException(`Rol ${nombreRol} no configurado`);
         }
         const email = await this.resolverEmailMesero(dto.email?.trim().toLowerCase(), dto.nombre, tenantId);
         const passwordHash = await bcrypt.hash(dto.password, 10);
         const u = await this.prisma.usuario.create({
             data: {
                 idRestaurante: tenantId,
-                idRol: rolMesero.idRol,
+                idRol: rol.idRol,
                 nombre: dto.nombre.trim(),
                 apellido: dto.apellido.trim(),
                 email,
                 passwordHash,
                 passwordCambiadoEn: new Date(),
                 activo: true,
-                elegiblePagoTurno: true,
+                elegiblePagoTurno: nombreRol === 'mesero',
             },
             include: { rol: true },
         });

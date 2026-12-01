@@ -69,6 +69,7 @@ async function main() {
       { nombre: 'mesero', descripcion: 'Toma pedidos y factura' },
       { nombre: 'chef', descripcion: 'Vista cocina' },
       { nombre: 'admin', descripcion: 'Administración' },
+      { nombre: 'cajero', descripcion: 'Caja y resumen operativo, sin configuración' },
       { nombre: 'superadmin', descripcion: 'Operación oculta del sistema' },
     ],
   });

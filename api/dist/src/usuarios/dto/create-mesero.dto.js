@@ -16,6 +16,7 @@ class CreateMeseroDto {
     apellido;
     email;
     password;
+    rol;
 }
 exports.CreateMeseroDto = CreateMeseroDto;
 __decorate([
@@ -38,4 +39,9 @@ __decorate([
     (0, class_validator_1.MinLength)(6, { message: 'La contraseña debe tener al menos 6 caracteres' }),
     __metadata("design:type", String)
 ], CreateMeseroDto.prototype, "password", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsIn)(['mesero', 'cajero']),
+    __metadata("design:type", String)
+], CreateMeseroDto.prototype, "rol", void 0);
 //# sourceMappingURL=create-mesero.dto.js.map

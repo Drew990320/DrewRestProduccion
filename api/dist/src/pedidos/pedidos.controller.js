@@ -127,6 +127,9 @@ let PedidosController = class PedidosController {
         const offset = Math.max(0, Number.isFinite(offsetRaw) ? Math.floor(offsetRaw) : 0);
         return this.pedidos.listar(estados, o, { limit, offset }, tenantId);
     }
+    rankingMeseros(desde, hasta, criterio, tenantId) {
+        return this.pedidos.rankingMeseros(desde, hasta, criterio, tenantId ?? 1);
+    }
     resumenDiarioLineasFactura(idFactura) {
         return this.pedidos.resumenDiarioLineasFactura(idFactura);
     }
@@ -367,7 +370,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero', 'autoservicio'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero', 'autoservicio'),
     __param(0, (0, common_1.Body)()),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
@@ -417,7 +420,7 @@ __decorate([
     (0, throttler_1.SkipThrottle)(),
     (0, common_1.Get)('autoservicio/cola'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Req)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),
@@ -436,7 +439,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/liberar-mesa-autoservicio'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
@@ -446,7 +449,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('productos-frecuentes'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Query)('limit')),
     __metadata("design:type", Function),
@@ -457,7 +460,7 @@ __decorate([
     (0, throttler_1.SkipThrottle)(),
     (0, common_1.Get)('mis-activos/resumen'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Req)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),
@@ -477,7 +480,7 @@ __decorate([
     (0, throttler_1.SkipThrottle)(),
     (0, common_1.Get)('mis-activos'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Req)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),
@@ -487,7 +490,7 @@ __decorate([
     (0, throttler_1.SkipThrottle)(),
     (0, common_1.Get)('ayuda-companeros/resumen'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Req)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),
@@ -497,7 +500,7 @@ __decorate([
     (0, throttler_1.SkipThrottle)(),
     (0, common_1.Get)('ayuda-companeros'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Req)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),
@@ -517,9 +520,22 @@ __decorate([
 ], PedidosController.prototype, "listar", null);
 __decorate([
     (0, throttler_1.SkipThrottle)(),
-    (0, common_1.Get)('resumen-diario/facturas/:idFactura/lineas'),
+    (0, common_1.Get)('ranking-meseros'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
     (0, roles_decorator_1.Roles)('admin', 'superadmin'),
+    __param(0, (0, common_1.Query)('desde')),
+    __param(1, (0, common_1.Query)('hasta')),
+    __param(2, (0, common_1.Query)('criterio')),
+    __param(3, (0, current_tenant_decorator_1.CurrentTenantId)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String, String, Number]),
+    __metadata("design:returntype", void 0)
+], PedidosController.prototype, "rankingMeseros", null);
+__decorate([
+    (0, throttler_1.SkipThrottle)(),
+    (0, common_1.Get)('resumen-diario/facturas/:idFactura/lineas'),
+    (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'cajero'),
     __param(0, (0, common_1.Param)('idFactura', common_1.ParseIntPipe)),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Number]),
@@ -529,7 +545,7 @@ __decorate([
     (0, throttler_1.SkipThrottle)(),
     (0, common_1.Get)('resumen-diario'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'superadmin'),
+    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'cajero'),
     __param(0, (0, common_1.Query)('fecha')),
     __param(1, (0, common_1.Query)('periodo')),
     __param(2, (0, common_1.Query)('fecha_desde')),
@@ -568,7 +584,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)('resumen-diario/imprimir-completo'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'superadmin'),
+    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'cajero'),
     __param(0, (0, common_1.Query)('fecha')),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
@@ -577,7 +593,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)('resumen-diario/imprimir-total'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'superadmin'),
+    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'cajero'),
     __param(0, (0, common_1.Query)('fecha')),
     __param(1, (0, common_1.Query)('periodo')),
     __param(2, (0, common_1.Query)('fecha_desde')),
@@ -732,7 +748,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)(':id/cliente-mulero'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -742,7 +758,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)(':id/cliente-domicilio'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -752,7 +768,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)(':id/etiquetas-promocion'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -773,7 +789,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)(':id/mazorcas'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -784,7 +800,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)('detalles/:idDetalle/cocina'),
     (0, common_1.UseGuards)(detalle_tenant_guard_1.DetalleTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('idDetalle', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -794,7 +810,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)('detalles/:idDetalle/falta-en-cocina'),
     (0, common_1.UseGuards)(detalle_tenant_guard_1.DetalleTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('idDetalle', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -824,7 +840,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)('detalles/:idDetalle/cantidad'),
     (0, common_1.UseGuards)(detalle_tenant_guard_1.DetalleTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero', 'autoservicio'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero', 'autoservicio'),
     __param(0, (0, common_1.Param)('idDetalle', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -835,7 +851,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)('detalles/:idDetalle/notas-cocina'),
     (0, common_1.UseGuards)(detalle_tenant_guard_1.DetalleTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero', 'autoservicio'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero', 'autoservicio'),
     __param(0, (0, common_1.Param)('idDetalle', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -857,7 +873,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)('detalles/:idDetalle/subitems'),
     (0, common_1.UseGuards)(detalle_tenant_guard_1.DetalleTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('idDetalle', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -868,7 +884,7 @@ __decorate([
 __decorate([
     (0, common_1.Delete)('detalles/:idDetalle'),
     (0, common_1.UseGuards)(detalle_tenant_guard_1.DetalleTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero', 'autoservicio'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero', 'autoservicio'),
     __param(0, (0, common_1.Param)('idDetalle', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
@@ -878,7 +894,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)('detalles/:idDetalle/empaque-auto'),
     (0, common_1.UseGuards)(detalle_tenant_guard_1.DetalleTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('idDetalle', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
@@ -888,7 +904,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/sincronizar-empaques'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
@@ -917,7 +933,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/detalles'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero', 'autoservicio'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero', 'autoservicio'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -928,7 +944,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/pasar-cocina'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero', 'autoservicio'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero', 'autoservicio'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Query)('reimprimir_ultima_tanda')),
     __param(2, (0, common_1.Req)()),
@@ -939,7 +955,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/reimprimir-comanda'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero', 'chef'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero', 'chef'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
@@ -949,7 +965,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/imprimir-domicilio'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -959,7 +975,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/enviar-factura-correo'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -970,7 +986,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/reimprimir-factura'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Query)('id_factura')),
     __param(2, (0, common_1.Req)()),
@@ -990,7 +1006,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/imprimir-precuenta'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -1001,7 +1017,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/facturar'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -1012,7 +1028,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/facturar-mixto'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -1023,7 +1039,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/plan/omitir-cuota'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -1034,7 +1050,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/plan/reconciliar-saldo-platos'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
@@ -1044,7 +1060,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/cancelar'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero', 'autoservicio'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero', 'autoservicio'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
@@ -1054,7 +1070,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/cerrar-anulando-pendiente'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -1087,7 +1103,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/agrupar-mesa'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -1098,7 +1114,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/desagrupar-mesa'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),
@@ -1109,7 +1125,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(':id/transferir'),
     (0, common_1.UseGuards)(pedido_tenant_guard_1.PedidoTenantGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Req)()),

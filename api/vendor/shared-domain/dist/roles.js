@@ -1,14 +1,17 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ROL_AUTOSERVICIO = exports.ROL_SUPERADMIN = exports.ROL_ADMIN = exports.ROL_CHEF = exports.ROL_MESERO = void 0;
+exports.ROL_AUTOSERVICIO = exports.ROL_SUPERADMIN = exports.ROL_CAJERO = exports.ROL_ADMIN = exports.ROL_CHEF = exports.ROL_MESERO = void 0;
 exports.esRolSuperadmin = esRolSuperadmin;
 exports.esRolAdmin = esRolAdmin;
+exports.esRolCajero = esRolCajero;
+exports.esRolMesero = esRolMesero;
 exports.esRolAutoservicio = esRolAutoservicio;
 exports.rolCumpleRequeridos = rolCumpleRequeridos;
 exports.esRolOcultoEnUsuarios = esRolOcultoEnUsuarios;
 exports.ROL_MESERO = 'mesero';
 exports.ROL_CHEF = 'chef';
 exports.ROL_ADMIN = 'admin';
+exports.ROL_CAJERO = 'cajero';
 exports.ROL_SUPERADMIN = 'superadmin';
 exports.ROL_AUTOSERVICIO = 'autoservicio';
 function esRolSuperadmin(rol) {
@@ -16,6 +19,12 @@ function esRolSuperadmin(rol) {
 }
 function esRolAdmin(rol) {
     return rol === exports.ROL_ADMIN;
+}
+function esRolCajero(rol) {
+    return rol === exports.ROL_CAJERO;
+}
+function esRolMesero(rol) {
+    return rol === exports.ROL_MESERO;
 }
 function esRolAutoservicio(rol) {
     return rol === exports.ROL_AUTOSERVICIO;

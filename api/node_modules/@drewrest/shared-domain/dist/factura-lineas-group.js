@@ -60,6 +60,7 @@ function agruparLineasFacturaCobroVista(detalles) {
             : String(d.id_detalle_padre ?? 'root');
         const key = [
             d.id_producto ?? d.nombre_producto,
+            d.venta_por_valor ? Math.round(d.precio_unitario) : '',
             pers,
             padreKey,
             d.cobrado ? '1' : '0',
@@ -79,6 +80,8 @@ function agruparLineasFacturaCobroVista(detalles) {
         const g = map.get(key);
         if (!g)
             return null;
+        if (g.venta_por_valor)
+            return g;
         const ref = refPrices.get(g.id_producto ?? g.nombre_producto) ?? 0;
         const preciosDistintos = g.ids_detalle.length > 1 && ref > 0;
         if (preciosDistintos) {
@@ -190,7 +193,13 @@ function claveFacturaPedidoTotal(d) {
         ? 'empaque'
         : String(d.id_detalle_padre ?? 'root');
     const nota = (limpiarNotaCocinaTicket(d.nota_cocina) ?? '').trim();
-    return [d.id_producto ?? d.nombre_producto, pers, padreKey, nota].join('|');
+    return [
+        d.id_producto ?? d.nombre_producto,
+        d.venta_por_valor ? Math.round(d.precio_unitario) : '',
+        pers,
+        padreKey,
+        nota,
+    ].join('|');
 }
 /** Agrupa por producto en ticket total (ignora precios partidos por cobros parciales). */
 function agruparLineasFacturaPedidoTotal(detalles) {
@@ -220,6 +229,16 @@ function lineasFacturaParaTicketPedidoTotal(detalles) {
     const base = consolidarLineasMixtoPrecio(detalles);
     const refPrices = preciosReferenciaProducto(base);
     return agruparLineasFacturaPedidoTotal(base).map((g) => {
+        if (g.venta_por_valor) {
+            return {
+                cantidad: g.cantidad,
+                nombre_producto: nombreLineaTicket(g),
+                precio_unitario: g.cantidad > 0 ? g.subtotal_linea / g.cantidad : 0,
+                subtotal_linea: g.subtotal_linea,
+                personalizaciones: (g.personalizaciones ?? []).map((p) => p.descripcion),
+                nota_cocina: g.nota_cocina ?? null,
+            };
+        }
         const key = g.id_producto ?? g.nombre_producto;
         const ref = refPrices.get(key) ?? 0;
         const cantidad = ref > 0

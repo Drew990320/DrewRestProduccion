@@ -40,7 +40,7 @@ let PersonalizacionesController = class PersonalizacionesController {
 exports.PersonalizacionesController = PersonalizacionesController;
 __decorate([
     (0, common_1.Get)('productos/:idProducto/personalizaciones'),
-    (0, roles_decorator_1.Roles)('admin', 'mesero', 'autoservicio'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero', 'autoservicio'),
     __param(0, (0, common_1.Param)('idProducto', common_1.ParseIntPipe)),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Number]),

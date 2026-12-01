@@ -63,7 +63,7 @@ let JwtStrategy = class JwtStrategy extends (0, passport_1.PassportStrategy)(pas
     }
     async restauranteDeSoporte(req, user) {
         const rol = user.rol?.nombre;
-        if (rol !== 'superadmin' && rol !== 'admin' && rol !== 'mesero')
+        if (rol !== 'superadmin' && rol !== 'admin' && rol !== 'mesero' && rol !== 'cajero')
             return user;
         const header = req?.headers?.['x-restaurante-id'];
         const raw = Array.isArray(header) ? header[0] : header;

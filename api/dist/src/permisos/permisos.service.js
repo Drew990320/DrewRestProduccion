@@ -217,7 +217,7 @@ let PermisosService = class PermisosService {
                 es_admin: false,
             };
         }
-        if (rol !== 'mesero') {
+        if (rol !== 'mesero' && rol !== 'cajero') {
             return {
                 ...Object.fromEntries(permisos_mesero_1.PERMISOS_MESERO_KEYS.map((k) => [k, false])),
                 puede_cerrar_anulando: false,
@@ -250,7 +250,7 @@ let PermisosService = class PermisosService {
             }
             return;
         }
-        if (rol !== 'mesero') {
+        if (rol !== 'mesero' && rol !== 'cajero') {
             throw new common_1.ForbiddenException('No tienes permiso para esta acción');
         }
         const tenantId = actor.idRestaurante ?? tenant_constants_1.DEFAULT_TENANT_ID;

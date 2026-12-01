@@ -18,6 +18,8 @@ export type LineaFacturaAgrupable = {
     es_empacable?: boolean;
     es_combo?: boolean;
     es_acompanamiento_mazorca?: boolean;
+    /** El monto lo define quien agrega el ítem; no es un precio de catálogo. */
+    venta_por_valor?: boolean;
 };
 export type LineaFacturaGrupo = LineaFacturaAgrupable & {
     ids_detalle: number[];

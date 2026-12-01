@@ -1505,12 +1505,14 @@ let PedidosService = class PedidosService {
         let moduloEnvioCorreo = false;
         let moduloImpoconsumo = false;
         let moduloRetail = false;
+        let moduloParqueadero = false;
         const cachedRest = (0, config_restaurante_cache_1.getCachedConfigRestaurante)(tenantId);
         if (cachedRest) {
             moduloRedondeo = cachedRest.moduloRedondeoCobroActivo;
             moduloEnvioCorreo = cachedRest.moduloEnvioCorreoActivo;
             moduloImpoconsumo = cachedRest.moduloImpoconsumoActivo;
             moduloRetail = cachedRest.moduloRetailActivo;
+            moduloParqueadero = cachedRest.moduloParqueaderoActivo;
         }
         else {
             const cfg = await this.prisma.configRestaurante.findUnique({
@@ -1520,12 +1522,14 @@ let PedidosService = class PedidosService {
                     moduloEnvioCorreoActivo: true,
                     moduloImpoconsumoActivo: true,
                     moduloRetailActivo: true,
+                    moduloParqueaderoActivo: true,
                 },
             });
             moduloRedondeo = cfg?.moduloRedondeoCobroActivo ?? false;
             moduloEnvioCorreo = cfg?.moduloEnvioCorreoActivo ?? false;
             moduloImpoconsumo = cfg?.moduloImpoconsumoActivo ?? false;
             moduloRetail = cfg?.moduloRetailActivo ?? false;
+            moduloParqueadero = cfg?.moduloParqueaderoActivo ?? false;
         }
         return {
             ...mapped,
@@ -1540,6 +1544,7 @@ let PedidosService = class PedidosService {
             modulo_envio_correo_activo: moduloEnvioCorreo,
             modulo_impoconsumo_activo: moduloImpoconsumo,
             modulo_retail_activo: moduloRetail,
+            modulo_parqueadero_activo: moduloParqueadero,
         };
     }
     async tarifaImpoconsumo(tenantId) {
@@ -2339,6 +2344,94 @@ let PedidosService = class PedidosService {
             opts?.id_unidad ?? null,
         ])}`;
         return (0, tenant_snapshot_cache_1.snapshotTenant)(clave, SNAPSHOT_RESUMEN_MS, () => this.calcularResumenDiario(fecha, opts, tenantId));
+    }
+    async rankingMeseros(desde, hasta, criterio, tenantId = tenant_constants_1.DEFAULT_TENANT_ID) {
+        const hoy = luxon_1.DateTime.now().setZone('America/Bogota').toFormat('yyyy-LL-dd');
+        const desdeYmd = (desde ?? '').trim() || hoy;
+        const hastaYmd = (hasta ?? '').trim() || desdeYmd;
+        const startDt = luxon_1.DateTime.fromISO(desdeYmd, { zone: 'America/Bogota' }).startOf('day');
+        const endDt = luxon_1.DateTime.fromISO(hastaYmd, { zone: 'America/Bogota' }).endOf('day');
+        if (!startDt.isValid || !endDt.isValid || endDt < startDt) {
+            throw new common_1.BadRequestException('Rango inválido: usa desde y hasta como YYYY-MM-DD');
+        }
+        const facturas = await this.prisma.factura.findMany({
+            where: {
+                emitidaEn: { gte: startDt.toJSDate(), lte: endDt.toJSDate() },
+                pedido: { idRestaurante: tenantId },
+            },
+            select: {
+                total: true,
+                idPedido: true,
+                pedido: {
+                    select: {
+                        idUsuario: true,
+                        creadoEn: true,
+                        usuario: { select: { nombre: true, apellido: true } },
+                    },
+                },
+            },
+        });
+        const aperturas = await this.prisma.pedido.findMany({
+            where: {
+                idRestaurante: tenantId,
+                creadoEn: { gte: startDt.toJSDate(), lte: endDt.toJSDate() },
+            },
+            select: { idUsuario: true, creadoEn: true },
+            orderBy: { creadoEn: 'asc' },
+        });
+        const tiempos = new Map();
+        for (const p of aperturas) {
+            const arr = tiempos.get(p.idUsuario) ?? [];
+            arr.push(p.creadoEn);
+            tiempos.set(p.idUsuario, arr);
+        }
+        const minutosEntre = (fechas) => {
+            if (fechas.length < 2)
+                return null;
+            let suma = 0;
+            for (let i = 1; i < fechas.length; i++) {
+                suma += fechas[i].getTime() - fechas[i - 1].getTime();
+            }
+            return Math.round(suma / (fechas.length - 1) / 60000);
+        };
+        const porMesero = new Map();
+        for (const f of facturas) {
+            const id = f.pedido.idUsuario;
+            const prev = porMesero.get(id) ?? {
+                nombre: `${f.pedido.usuario.nombre} ${f.pedido.usuario.apellido}`.trim(),
+                pedidos: new Set(),
+                vendido: 0,
+            };
+            prev.pedidos.add(f.idPedido);
+            prev.vendido += Number(f.total);
+            porMesero.set(id, prev);
+        }
+        const orden = criterio === 'mesas' ? 'mesas' : 'vendido';
+        const totalVendido = [...porMesero.values()].reduce((s, v) => s + v.vendido, 0);
+        const meseros = [...porMesero.entries()]
+            .map(([id_usuario, v]) => ({
+            id_usuario,
+            nombre: v.nombre,
+            mesas: v.pedidos.size,
+            vendido: Math.round(v.vendido),
+            porcentaje: totalVendido > 0 ? Math.round((v.vendido / totalVendido) * 1000) / 10 : 0,
+            minutos_entre_pedidos: minutosEntre(tiempos.get(id_usuario) ?? []),
+        }))
+            .sort((a, b) => orden === 'mesas' ? b.mesas - a.mesas || b.vendido - a.vendido : b.vendido - a.vendido || b.mesas - a.mesas);
+        const gaps = meseros
+            .map((m) => m.minutos_entre_pedidos)
+            .filter((n) => n != null);
+        const ticket = meseros.reduce((s, m) => s + m.mesas, 0);
+        return {
+            desde: desdeYmd,
+            hasta: hastaYmd,
+            criterio: orden,
+            total_vendido: Math.round(totalVendido),
+            total_mesas: ticket,
+            ticket_promedio: ticket > 0 ? Math.round(totalVendido / ticket) : 0,
+            minutos_entre_pedidos: gaps.length > 0 ? Math.round(gaps.reduce((s, n) => s + n, 0) / gaps.length) : null,
+            meseros,
+        };
     }
     async tenantResumenSuperadmin(actorRol, solicitado, tenantSesion) {
         if (actorRol !== 'superadmin' || solicitado == null || solicitado === tenantSesion) {
@@ -3890,7 +3983,7 @@ let PedidosService = class PedidosService {
         };
     }
     async listarColaAutoservicio(actor) {
-        if (actor.rol.nombre !== 'admin' && actor.rol.nombre !== 'mesero') {
+        if (actor.rol.nombre !== 'admin' && actor.rol.nombre !== 'mesero' && actor.rol.nombre !== 'cajero') {
             throw new common_1.ForbiddenException('Solo personal de sala o administración');
         }
         const tenantId = actor.idRestaurante ?? tenant_constants_1.DEFAULT_TENANT_ID;
@@ -4041,7 +4134,7 @@ let PedidosService = class PedidosService {
         };
     }
     async liberarMesaAutoservicio(idPedido, actor) {
-        if (actor.rol.nombre !== 'admin' && actor.rol.nombre !== 'mesero') {
+        if (actor.rol.nombre !== 'admin' && actor.rol.nombre !== 'mesero' && actor.rol.nombre !== 'cajero') {
             throw new common_1.ForbiddenException('Solo personal de sala o administración');
         }
         await this.exigirPermisoMesero(actor, 'cobrar');
@@ -4603,7 +4696,7 @@ let PedidosService = class PedidosService {
         if (!ABIERTOS.includes(det.pedido.estado)) {
             throw new common_1.ConflictException('El pedido ya no está activo');
         }
-        if (actorRol !== 'admin' && actorRol !== 'mesero' && det.pedido.idUsuario !== actorId) {
+        if (actorRol !== 'admin' && actorRol !== 'mesero' && actorRol !== 'cajero' && det.pedido.idUsuario !== actorId) {
             throw new common_1.ForbiddenException('No tienes permiso para avisar en este pedido');
         }
         if (!det.enviadoCocina) {
@@ -5281,8 +5374,9 @@ let PedidosService = class PedidosService {
         if (esRetail) {
             if (actor.rol.nombre !== 'admin' &&
                 actor.rol.nombre !== 'superadmin' &&
-                actor.rol.nombre !== 'mesero') {
-                throw new common_1.ForbiddenException('Solo el administrador o el mesero pueden vender productos de tienda');
+                actor.rol.nombre !== 'mesero' &&
+                actor.rol.nombre !== 'cajero') {
+                throw new common_1.ForbiddenException('Solo el personal de venta puede vender productos de tienda');
             }
             const mesa = pedido.mesa;
             const [opRow, boutiqueNums] = await Promise.all([
@@ -5352,8 +5446,9 @@ let PedidosService = class PedidosService {
             }
             if (actor.rol.nombre !== 'admin' &&
                 actor.rol.nombre !== 'superadmin' &&
-                actor.rol.nombre !== 'mesero') {
-                throw new common_1.ForbiddenException('Solo el administrador o el mesero pueden agregar servicios');
+                actor.rol.nombre !== 'mesero' &&
+                actor.rol.nombre !== 'cajero') {
+                throw new common_1.ForbiddenException('Solo el personal de venta puede agregar servicios');
             }
             precioVenta = producto.precio;
         }
@@ -6286,9 +6381,6 @@ let PedidosService = class PedidosService {
         if ((0, mazorca_linea_pedido_1.esDetalleMazorcaAcompanamiento)(det.producto)) {
             throw new common_1.BadRequestException('La cantidad de mazorcas se ajusta con el número de comensales');
         }
-        if (esVentaPorValor(det.producto)) {
-            throw new common_1.BadRequestException('Este producto se cobra por valor. Quita la línea y vuelve a agregarla con el monto.');
-        }
         const cantidad = dto.cantidad;
         if (det.cantidad === cantidad) {
             return this.obtenerPorIdTrasEscritura(det.pedido.idPedido);
@@ -7171,7 +7263,10 @@ let PedidosService = class PedidosService {
             throw new common_1.BadRequestException('No hay ítems en el pedido');
         }
         const detallesSerial = this.serialDetallesCobro(pedido.detalles);
-        const solicitudes = this.prepararSolicitudesCobro(pedido, dto);
+        const dtoPrecuenta = dto.precuenta_parcial === true
+            ? dto
+            : { ...dto, detalles_cobro: undefined, id_detalles: undefined };
+        const solicitudes = this.prepararSolicitudesCobro(pedido, dtoPrecuenta);
         const detallesCobro = pedido.detalles.filter((d) => solicitudes.some((s) => s.id_detalle === d.idDetalle));
         const subtotalNum = (0, cobro_parcial_1.subtotalDesdeSolicitudes)(pedido.detalles.map((d) => ({
             id_detalle: d.idDetalle,

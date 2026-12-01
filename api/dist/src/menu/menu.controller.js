@@ -110,7 +110,7 @@ __decorate([
 __decorate([
     (0, common_1.Put)('activo'),
     (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'mesero', 'cajero'),
     __param(0, (0, common_1.Body)()),
     __param(1, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __metadata("design:type", Function),

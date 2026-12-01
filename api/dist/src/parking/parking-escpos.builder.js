@@ -6,10 +6,12 @@ const ticket_layout_1 = require("../pedidos/ticket-layout");
 async function buildParkingEntradaEscPos(ticket, charWidthOrOpts = escpos_utils_1.DEFAULT_ESC_POS_WIDTH) {
     const opts = (0, escpos_utils_1.resolveEscPosTicketOpts)(charWidthOrOpts);
     const printer = (0, escpos_utils_1.createEscPosPrinter)(opts.charWidth);
+    const marca = (0, ticket_layout_1.fechaHoraTicket)(ticket.entrada_en);
+    const [fecha, hora] = marca.split(' ');
     await (0, escpos_utils_1.applyEscPosTicketStart)(printer, opts);
     await (0, ticket_layout_1.encabezadoTicket)(printer, opts, {
         titulo: 'PARQUEADERO',
-        subtitulos: ['Entrada', ticket.restaurante],
+        subtitulos: [ticket.restaurante, 'Tiquete de entrada'],
     });
     await (0, ticket_layout_1.separador)(printer, opts);
     await printer.alignCenter();
@@ -21,13 +23,18 @@ async function buildParkingEntradaEscPos(ticket, charWidthOrOpts = escpos_utils_
     await printer.newLine();
     await (0, ticket_layout_1.bloqueDatos)(printer, opts, [
         ['Ticket', `#${ticket.id_ticket}`],
-        ['Entrada', (0, ticket_layout_1.fechaHoraTicket)(ticket.entrada_en)],
+        ['Fecha', fecha || marca],
+        ['Hora', hora || ''],
         ['Tarifa', ticket.tarifa],
+        ['Cobro', ticket.cobro],
     ]);
     await (0, ticket_layout_1.separador)(printer, opts);
     await printer.alignCenter();
-    await printer.println('Conserve este ticket.');
-    await printer.println('Se presenta al salir.');
+    await printer.bold(true);
+    await printer.println('Presente este tiquete al salir.');
+    await printer.bold(false);
+    await printer.println('El valor se liquida con el tiempo');
+    await printer.println('desde la hora de entrada.');
     await printer.alignLeft();
     await (0, escpos_utils_1.applyEscPosTicketEnd)(printer, opts);
     return (0, escpos_utils_1.bufferFromPrinter)(printer);

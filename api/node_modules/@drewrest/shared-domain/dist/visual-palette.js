@@ -298,12 +298,12 @@ function generarPaletaClaraDesdePrincipal(primaryHex) {
         primary,
         primary_dark: hslToHex(h, clamp(sBrand * 1.05, 30, 82), clamp(lBrand - 16, 28, 52)),
         secondary: hslToHex((h + 32) % 360, clamp(sBrand * 0.92, 25, 75), clamp(lBrand + 6, 40, 72)),
-        background: hslToHex(h, clamp(sBrand * 0.28, 6, 28), 97),
-        background_alt: hslToHex(h, clamp(sBrand * 0.32, 8, 32), 94),
+        background: hslToHex(h, clamp(sBrand * 0.42, 14, 36), 95),
+        background_alt: hslToHex(h, clamp(sBrand * 0.5, 18, 42), 90),
         surface: '#FFFFFF',
         text: hslToHex(h, clamp(sBrand * 0.22, 6, 22), 26),
         text_muted: hslToHex(h, clamp(sBrand * 0.18, 5, 18), 50),
-        border: hslToHex(h, clamp(sBrand * 0.22, 6, 26), 90),
+        border: hslToHex(h, clamp(sBrand * 0.38, 14, 36), 84),
     };
 }
 function generarPaletaOscuraDesdePrincipal(primaryHex) {
@@ -318,12 +318,12 @@ function generarPaletaOscuraDesdePrincipal(primaryHex) {
         primary,
         primary_dark: hslToHex(h, clamp(sBrand * 1.08, 34, 88), clamp(lBrand - 10, 32, 56)),
         secondary: hslToHex((h + 32) % 360, clamp(sBrand * 0.9, 28, 72), clamp(lBrand + 2, 42, 62)),
-        background: hslToHex(h, clamp(sBrand * 0.38, 14, 42), 10),
-        background_alt: hslToHex(h, clamp(sBrand * 0.4, 16, 44), 14),
-        surface: hslToHex(h, clamp(sBrand * 0.32, 12, 38), 18),
+        background: hslToHex(h, clamp(sBrand * 0.55, 22, 48), 13),
+        background_alt: hslToHex(h, clamp(sBrand * 0.62, 26, 54), 17),
+        surface: hslToHex(h, clamp(sBrand * 0.48, 18, 42), 20),
         text: hslToHex(h, clamp(sBrand * 0.14, 4, 18), 93),
-        text_muted: hslToHex(h, clamp(sBrand * 0.12, 4, 16), 68),
-        border: hslToHex(h, clamp(sBrand * 0.28, 10, 34), 28),
+        text_muted: hslToHex(h, clamp(sBrand * 0.12, 4, 16), 72),
+        border: hslToHex(h, clamp(sBrand * 0.42, 16, 42), 34),
     };
 }
 function generarSugerenciasTemaDesdePrincipal(primaryHex) {

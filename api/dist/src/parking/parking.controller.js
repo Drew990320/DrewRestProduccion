@@ -19,6 +19,7 @@ const roles_decorator_1 = require("../auth/roles.decorator");
 const roles_guard_1 = require("../auth/roles.guard");
 const current_tenant_decorator_1 = require("../tenant/current-tenant.decorator");
 const parking_service_1 = require("./parking.service");
+const VENTA = ['admin', 'superadmin', 'mesero', 'cajero'];
 let ParkingController = class ParkingController {
     parking;
     constructor(parking) {
@@ -57,14 +58,14 @@ let ParkingController = class ParkingController {
     activos(tenantId) {
         return this.parking.activos(tenantId);
     }
-    cotizar(tenantId, id) {
-        return this.parking.cotizar(tenantId, id);
+    cotizar(tenantId, id, modo) {
+        return this.parking.cotizar(tenantId, id, new Date(), modo);
     }
     pagar(tenantId, req, id, body) {
         return this.parking.pagarTicket(tenantId, req.user.idUsuario, id, body);
     }
     salir(tenantId, req, id, body) {
-        return this.parking.salida(tenantId, req.user.idUsuario, id, body.decision);
+        return this.parking.salida(tenantId, req.user.idUsuario, id, body.decision, body.modo_redondeo);
     }
     planes(tenantId) {
         return this.parking.planes(tenantId);
@@ -90,10 +91,23 @@ let ParkingController = class ParkingController {
     reportes(tenantId, desde, hasta) {
         return this.parking.reportes(tenantId, desde, hasta);
     }
+    mesasAbiertas(tenantId) {
+        return this.parking.mesasConPedido(tenantId);
+    }
+    servicios(tenantId) {
+        return this.parking.servicios(tenantId);
+    }
+    crearServicio(tenantId, body) {
+        return this.parking.crearServicio(tenantId, body.nombre, Number(body.precio));
+    }
+    cargarMesa(tenantId, id, body) {
+        return this.parking.cargarServicioEnMesa(tenantId, id, Number(body.numero_mesa), Number(body.id_producto));
+    }
 };
 exports.ParkingController = ParkingController;
 __decorate([
     (0, common_1.Get)('settings'),
+    (0, roles_decorator_1.Roles)(...VENTA),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Number]),
@@ -110,6 +124,7 @@ __decorate([
 ], ParkingController.prototype, "putSettings", null);
 __decorate([
     (0, common_1.Get)('vehicle-types'),
+    (0, roles_decorator_1.Roles)(...VENTA),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Number]),
@@ -150,6 +165,7 @@ __decorate([
 ], ParkingController.prototype, "crearTarifa", null);
 __decorate([
     (0, common_1.Get)('vehicles/search'),
+    (0, roles_decorator_1.Roles)(...VENTA),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __param(1, (0, common_1.Query)('q')),
     __metadata("design:type", Function),
@@ -158,6 +174,7 @@ __decorate([
 ], ParkingController.prototype, "buscar", null);
 __decorate([
     (0, common_1.Post)('vehicles'),
+    (0, roles_decorator_1.Roles)(...VENTA),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -166,6 +183,7 @@ __decorate([
 ], ParkingController.prototype, "crearVehiculo", null);
 __decorate([
     (0, common_1.Post)('tickets/entry'),
+    (0, roles_decorator_1.Roles)(...VENTA),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __param(1, (0, common_1.Req)()),
     __param(2, (0, common_1.Body)()),
@@ -175,6 +193,7 @@ __decorate([
 ], ParkingController.prototype, "entrada", null);
 __decorate([
     (0, common_1.Get)('tickets/active'),
+    (0, roles_decorator_1.Roles)(...VENTA),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Number]),
@@ -182,14 +201,17 @@ __decorate([
 ], ParkingController.prototype, "activos", null);
 __decorate([
     (0, common_1.Get)('tickets/:id/quote'),
+    (0, roles_decorator_1.Roles)(...VENTA),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __param(1, (0, common_1.Param)('id', common_1.ParseIntPipe)),
+    __param(2, (0, common_1.Query)('modo')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Number, Number]),
+    __metadata("design:paramtypes", [Number, Number, String]),
     __metadata("design:returntype", void 0)
 ], ParkingController.prototype, "cotizar", null);
 __decorate([
     (0, common_1.Post)('tickets/:id/payments'),
+    (0, roles_decorator_1.Roles)(...VENTA),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __param(1, (0, common_1.Req)()),
     __param(2, (0, common_1.Param)('id', common_1.ParseIntPipe)),
@@ -200,6 +222,7 @@ __decorate([
 ], ParkingController.prototype, "pagar", null);
 __decorate([
     (0, common_1.Post)('tickets/:id/exit'),
+    (0, roles_decorator_1.Roles)(...VENTA),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __param(1, (0, common_1.Req)()),
     __param(2, (0, common_1.Param)('id', common_1.ParseIntPipe)),
@@ -275,6 +298,40 @@ __decorate([
     __metadata("design:paramtypes", [Number, String, String]),
     __metadata("design:returntype", void 0)
 ], ParkingController.prototype, "reportes", null);
+__decorate([
+    (0, common_1.Get)('mesas-abiertas'),
+    (0, roles_decorator_1.Roles)(...VENTA),
+    __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number]),
+    __metadata("design:returntype", void 0)
+], ParkingController.prototype, "mesasAbiertas", null);
+__decorate([
+    (0, common_1.Get)('services'),
+    (0, roles_decorator_1.Roles)(...VENTA),
+    __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number]),
+    __metadata("design:returntype", void 0)
+], ParkingController.prototype, "servicios", null);
+__decorate([
+    (0, common_1.Post)('services'),
+    __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number, Object]),
+    __metadata("design:returntype", void 0)
+], ParkingController.prototype, "crearServicio", null);
+__decorate([
+    (0, common_1.Post)('tickets/:id/mesa'),
+    (0, roles_decorator_1.Roles)(...VENTA),
+    __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
+    __param(1, (0, common_1.Param)('id', common_1.ParseIntPipe)),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number, Number, Object]),
+    __metadata("design:returntype", void 0)
+], ParkingController.prototype, "cargarMesa", null);
 exports.ParkingController = ParkingController = __decorate([
     (0, common_1.Controller)('parking'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),

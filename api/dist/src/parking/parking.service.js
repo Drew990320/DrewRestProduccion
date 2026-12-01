@@ -190,7 +190,13 @@ let ParkingService = class ParkingService {
         const unidades = tarifa.modoRedondeo === 'arriba'
             ? Math.ceil(cobrables / tarifa.segundosUnidad)
             : cobrables / tarifa.segundosUnidad;
-        return Math.max(Number(tarifa.cobroMinimo), Math.round(unidades * precio));
+        return this.monedaCop(Math.max(Number(tarifa.cobroMinimo), unidades * precio));
+    }
+    monedaCop(valor) {
+        if (!(valor > 0))
+            return 0;
+        const paso = Math.round(valor / 50) * 50;
+        return Math.max(50, paso);
     }
     async entrada(tenantId, idUsuario, body) {
         await this.exigirModulo(tenantId);
@@ -265,7 +271,8 @@ let ParkingService = class ParkingService {
                 placa: vehiculo.placaCompleta || vehiculo.codigoIdentificacion,
                 tipo: tipo?.nombre ?? 'Vehículo',
                 entrada_en: ticket.entradaEn,
-                tarifa: `Tarifa $ ${precio} / ${unidad}`,
+                tarifa: `$ ${precio} / ${unidad}`,
+                cobro: settings.modoRedondeo === 'arriba' ? 'Periodo completo' : 'Fraccion de tiempo',
             });
         }
         catch (err) {
@@ -296,7 +303,7 @@ let ParkingService = class ParkingService {
             };
         });
     }
-    async cotizar(tenantId, idTicket, ahora = new Date()) {
+    async cotizar(tenantId, idTicket, ahora = new Date(), modo) {
         await this.exigirModulo(tenantId);
         const ticket = await this.prisma.parkingTicket.findFirst({
             where: { idTicket, idRestaurante: tenantId },
@@ -308,22 +315,31 @@ let ParkingService = class ParkingService {
         }
         const foto = ticket.tarifaFoto;
         const segundos = Math.max(0, Math.floor((ahora.getTime() - ticket.entradaEn.getTime()) / 1000));
-        let total = this.liquidar(segundos, {
+        const baseTarifa = {
             precio: new client_1.Prisma.Decimal(foto.precio),
             segundosUnidad: foto.segundos_unidad,
             cobroMinimo: new client_1.Prisma.Decimal(foto.cobro_minimo),
             toleranciaSegundos: foto.tolerancia_segundos,
-            modoRedondeo: foto.modo_redondeo,
-        });
+        };
+        const modoUsado = modo === 'arriba' || modo === 'exacto' ? modo : foto.modo_redondeo;
+        let total = this.liquidar(segundos, { ...baseTarifa, modoRedondeo: modoUsado });
+        let totalArriba = this.liquidar(segundos, { ...baseTarifa, modoRedondeo: 'arriba' });
+        let totalExacto = this.liquidar(segundos, { ...baseTarifa, modoRedondeo: 'exacto' });
         if (ticket.idSuscripcion) {
             const sub = await this.prisma.parkingSubscription.findUnique({
                 where: { idSuscripcion: ticket.idSuscripcion },
             });
             if (sub && sub.estado === 'ACTIVA') {
-                if (ahora <= sub.venceEn && sub.modalidad === 'MULTI_ENTRY')
+                if (ahora <= sub.venceEn && sub.modalidad === 'MULTI_ENTRY') {
                     total = 0;
-                else if (ahora <= sub.venceEn && sub.modalidad === 'CONTINUOUS' && !sub.usoContinuo)
+                    totalArriba = 0;
+                    totalExacto = 0;
+                }
+                else if (ahora <= sub.venceEn && sub.modalidad === 'CONTINUOUS' && !sub.usoContinuo) {
                     total = 0;
+                    totalArriba = 0;
+                    totalExacto = 0;
+                }
                 else if (ahora > sub.venceEn && ticket.politicaVencimiento === 'CHARGE_REMAINDER') {
                     const extra = Math.max(0, Math.floor((ahora.getTime() - sub.venceEn.getTime()) / 1000));
                     total = this.liquidar(extra, {
@@ -331,18 +347,44 @@ let ParkingService = class ParkingService {
                         segundosUnidad: foto.segundos_unidad,
                         cobroMinimo: new client_1.Prisma.Decimal(0),
                         toleranciaSegundos: 0,
-                        modoRedondeo: foto.modo_redondeo,
+                        modoRedondeo: modoUsado,
+                    });
+                    totalArriba = this.liquidar(extra, {
+                        precio: new client_1.Prisma.Decimal(foto.precio),
+                        segundosUnidad: foto.segundos_unidad,
+                        cobroMinimo: new client_1.Prisma.Decimal(0),
+                        toleranciaSegundos: 0,
+                        modoRedondeo: 'arriba',
+                    });
+                    totalExacto = this.liquidar(extra, {
+                        precio: new client_1.Prisma.Decimal(foto.precio),
+                        segundosUnidad: foto.segundos_unidad,
+                        cobroMinimo: new client_1.Prisma.Decimal(0),
+                        toleranciaSegundos: 0,
+                        modoRedondeo: 'exacto',
                     });
                 }
                 else if (ahora > sub.venceEn && ticket.politicaVencimiento === 'FREE_EXIT') {
                     total = 0;
+                    totalArriba = 0;
+                    totalExacto = 0;
                 }
             }
         }
         const descuento = Number(foto.descuento ?? 0);
         total = Math.max(0, total - descuento);
+        totalArriba = Math.max(0, totalArriba - descuento);
+        totalExacto = Math.max(0, totalExacto - descuento);
         const pagado = Number(ticket.pagado);
-        return { total, pagado, saldo: Math.max(0, total - pagado), segundos, politica: ticket.politicaVencimiento };
+        return {
+            total,
+            pagado,
+            saldo: Math.max(0, total - pagado),
+            segundos,
+            politica: ticket.politicaVencimiento,
+            modo: modoUsado === 'arriba' ? 'arriba' : 'exacto',
+            opciones: { arriba: totalArriba, exacto: totalExacto },
+        };
     }
     async caja(tenantId, idUsuario, monto, motivo, tipo) {
         const ahora = new Date();
@@ -368,7 +410,7 @@ let ParkingService = class ParkingService {
         });
         if (previo)
             return previo;
-        const quote = await this.cotizar(tenantId, idTicket);
+        const quote = await this.cotizar(tenantId, idTicket, new Date(), body.modo_redondeo);
         if (body.monto > quote.saldo + 0.001) {
             throw new common_1.BadRequestException('El abono supera el saldo');
         }
@@ -396,7 +438,7 @@ let ParkingService = class ParkingService {
         await this.audit(tenantId, idUsuario, 'pago_ticket', { idTicket, monto: body.monto });
         return pago;
     }
-    async salida(tenantId, idUsuario, idTicket, decision) {
+    async salida(tenantId, idUsuario, idTicket, decision, modo) {
         await this.exigirModulo(tenantId);
         const ticket = await this.prisma.parkingTicket.findFirst({
             where: { idTicket, idRestaurante: tenantId },
@@ -404,7 +446,7 @@ let ParkingService = class ParkingService {
         if (!ticket || !ABIERTOS.includes(ticket.estado) && ticket?.estado !== 'PAID') {
             throw new common_1.BadRequestException('El ticket no está abierto');
         }
-        let quote = await this.cotizar(tenantId, idTicket);
+        let quote = await this.cotizar(tenantId, idTicket, new Date(), modo);
         if (ticket.politicaVencimiento === 'ADMIN_DECISION' && quote.saldo > 0) {
             if (!decision)
                 throw new common_1.BadRequestException('Hace falta la decisión del administrador');
@@ -462,6 +504,14 @@ let ParkingService = class ParkingService {
         });
         if (!plan)
             throw new common_1.NotFoundException('Plan no encontrado');
+        const vehiculo = await this.prisma.parkingVehicle.findFirst({
+            where: { idVehiculo: body.id_vehiculo, idRestaurante: tenantId },
+        });
+        if (!vehiculo)
+            throw new common_1.NotFoundException('Vehículo no encontrado');
+        if (vehiculo.idTipo !== plan.idTipo) {
+            throw new common_1.BadRequestException('El plan no corresponde al tipo de este vehículo');
+        }
         const settings = await this.settings(tenantId);
         if (settings.politicaPlanes === 'SINGLE') {
             const otra = await this.prisma.parkingSubscription.findFirst({
@@ -574,10 +624,25 @@ let ParkingService = class ParkingService {
     }
     async suscripciones(tenantId) {
         await this.exigirModulo(tenantId);
-        return this.prisma.parkingSubscription.findMany({
+        const rows = await this.prisma.parkingSubscription.findMany({
             where: { idRestaurante: tenantId },
             orderBy: { venceEn: 'asc' },
         });
+        const [vehiculos, planes] = await Promise.all([
+            this.prisma.parkingVehicle.findMany({
+                where: { idVehiculo: { in: rows.map((r) => r.idVehiculo) } },
+            }),
+            this.prisma.parkingPlan.findMany({
+                where: { idPlan: { in: rows.map((r) => r.idPlan) } },
+            }),
+        ]);
+        const placa = new Map(vehiculos.map((v) => [v.idVehiculo, v.placaCompleta || v.codigoIdentificacion]));
+        const nombre = new Map(planes.map((p) => [p.idPlan, p.nombre]));
+        return rows.map((r) => ({
+            ...r,
+            placa: placa.get(r.idVehiculo) ?? '',
+            planNombre: nombre.get(r.idPlan) ?? '',
+        }));
     }
     async compatibilizar(tenantId, idA, idB) {
         await this.exigirModulo(tenantId);
@@ -674,8 +739,132 @@ let ParkingService = class ParkingService {
                 valor: Number(d.valor),
                 motivo: d.motivo,
             })),
-            tickets_hoy: ticketsHoy.length,
         };
+    }
+    async idCategoriaParqueadero(tenantId) {
+        const existing = await this.prisma.categoria.findFirst({
+            where: { idRestaurante: tenantId, canal: 'servicio', nombre: 'Parqueadero' },
+            select: { idCategoria: true },
+        });
+        if (existing)
+            return existing.idCategoria;
+        const created = await this.prisma.categoria.create({
+            data: {
+                idRestaurante: tenantId,
+                nombre: 'Parqueadero',
+                canal: 'servicio',
+                activo: true,
+                visibleEnMostrador: false,
+                esBebida: false,
+            },
+            select: { idCategoria: true },
+        });
+        return created.idCategoria;
+    }
+    async servicios(tenantId) {
+        await this.exigirModulo(tenantId);
+        const idCategoria = await this.idCategoriaParqueadero(tenantId);
+        const rows = await this.prisma.producto.findMany({
+            where: { idCategoria, activo: true },
+            orderBy: { nombre: 'asc' },
+            select: { idProducto: true, nombre: true, precio: true },
+        });
+        return rows.map((p) => ({
+            id_producto: p.idProducto,
+            nombre: p.nombre,
+            precio: Math.round(Number(p.precio)),
+        }));
+    }
+    async crearServicio(tenantId, nombre, precio) {
+        await this.exigirModulo(tenantId);
+        const limpio = nombre.trim();
+        if (!limpio)
+            throw new common_1.BadRequestException('Falta el nombre del servicio');
+        if (!Number.isFinite(precio) || precio < 0)
+            throw new common_1.BadRequestException('Precio inválido');
+        const idCategoria = await this.idCategoriaParqueadero(tenantId);
+        const row = await this.prisma.producto.create({
+            data: {
+                idCategoria,
+                nombre: limpio,
+                precio,
+                activo: true,
+                enviaCocina: false,
+                esPlatoPrincipal: false,
+            },
+            select: { idProducto: true, nombre: true, precio: true },
+        });
+        return {
+            id_producto: row.idProducto,
+            nombre: row.nombre,
+            precio: Math.round(Number(row.precio)),
+        };
+    }
+    async mesasConPedido(tenantId) {
+        await this.exigirModulo(tenantId);
+        const pedidos = await this.prisma.pedido.findMany({
+            where: { idRestaurante: tenantId, estado: { not: 'facturado' } },
+            select: { idPedido: true, idMesa: true },
+            orderBy: { creadoEn: 'desc' },
+        });
+        if (pedidos.length === 0)
+            return [];
+        const mesas = await this.prisma.mesa.findMany({
+            where: { idMesa: { in: pedidos.map((p) => p.idMesa) } },
+            select: { idMesa: true, numero: true },
+        });
+        const numero = new Map(mesas.map((m) => [m.idMesa, m.numero]));
+        const vistas = new Map();
+        for (const p of pedidos) {
+            const n = numero.get(p.idMesa);
+            if (n == null || vistas.has(n))
+                continue;
+            vistas.set(n, { numero: n, id_pedido: p.idPedido });
+        }
+        return [...vistas.values()].sort((a, b) => a.numero - b.numero);
+    }
+    async cargarServicioEnMesa(tenantId, idTicket, numeroMesa, idProducto) {
+        await this.exigirModulo(tenantId);
+        const ticket = await this.prisma.parkingTicket.findFirst({
+            where: { idTicket, idRestaurante: tenantId, estado: { in: ABIERTOS } },
+        });
+        if (!ticket)
+            throw new common_1.NotFoundException('Ticket de parqueadero no encontrado');
+        const idCategoria = await this.idCategoriaParqueadero(tenantId);
+        const servicio = await this.prisma.producto.findFirst({
+            where: { idProducto, idCategoria, activo: true },
+        });
+        if (!servicio)
+            throw new common_1.NotFoundException('Servicio no encontrado');
+        const vehiculo = await this.prisma.parkingVehicle.findUnique({
+            where: { idVehiculo: ticket.idVehiculo },
+            select: { placaCompleta: true, codigoIdentificacion: true },
+        });
+        const mesa = await this.prisma.mesa.findFirst({
+            where: { idRestaurante: tenantId, numero: numeroMesa },
+        });
+        if (!mesa)
+            throw new common_1.NotFoundException('Mesa no encontrada');
+        const pedido = await this.prisma.pedido.findFirst({
+            where: { idRestaurante: tenantId, idMesa: mesa.idMesa, estado: { not: 'facturado' } },
+            orderBy: { creadoEn: 'desc' },
+        });
+        if (!pedido)
+            throw new common_1.BadRequestException('Esa mesa no tiene un pedido abierto');
+        const placa = vehiculo?.placaCompleta || vehiculo?.codigoIdentificacion || '';
+        await this.prisma.detallePedido.create({
+            data: {
+                idPedido: pedido.idPedido,
+                idProducto: servicio.idProducto,
+                cantidad: 1,
+                precioUnitario: servicio.precio,
+                notaCocina: placa ? `Placa ${placa}` : null,
+                enviadoCocina: true,
+                listoCocina: true,
+                impresoCocina: true,
+            },
+        });
+        return { ok: true, id_pedido: pedido.idPedido, mesa: numeroMesa, servicio: servicio.nombre };
     }
 };
 exports.ParkingService = ParkingService;

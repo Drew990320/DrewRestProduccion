@@ -141,7 +141,7 @@ let PedidosGateway = class PedidosGateway {
         if (user.rol === 'admin' || user.rol === 'chef') {
             return true;
         }
-        if (user.rol !== 'mesero') {
+        if (user.rol !== 'mesero' && user.rol !== 'cajero') {
             return false;
         }
         const activos = await this.prisma.pedido.count({

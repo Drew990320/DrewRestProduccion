@@ -67,7 +67,7 @@ exports.RestauranteController = RestauranteController;
 __decorate([
     (0, common_1.Get)('para-venta'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)('admin', 'mesero', 'superadmin'),
+    (0, roles_decorator_1.Roles)('admin', 'mesero', 'cajero', 'superadmin'),
     __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Number]),

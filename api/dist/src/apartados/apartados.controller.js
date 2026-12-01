@@ -113,7 +113,7 @@ __decorate([
 exports.ApartadosController = ApartadosController = __decorate([
     (0, common_1.Controller)('apartados'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard, modulo_guard_1.ModuloGuard),
-    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'mesero'),
+    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'mesero', 'cajero'),
     (0, modulo_decorator_1.RequireModulo)('retail'),
     __metadata("design:paramtypes", [apartados_service_1.ApartadosService])
 ], ApartadosController);
