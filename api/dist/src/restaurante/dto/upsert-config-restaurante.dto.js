@@ -43,6 +43,7 @@ class UpsertConfigRestauranteDto {
     precuenta_mostrar_vuelto;
     precuenta_mostrar_propina;
     precuenta_mostrar_gracias;
+    precuenta_anexar_domicilio;
     etiqueta_descuento_sopas;
     etiqueta_descuento_muleros;
     factura_prefijo;
@@ -226,6 +227,11 @@ __decorate([
     (0, class_validator_1.IsBoolean)(),
     __metadata("design:type", Boolean)
 ], UpsertConfigRestauranteDto.prototype, "precuenta_mostrar_gracias", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], UpsertConfigRestauranteDto.prototype, "precuenta_anexar_domicilio", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),

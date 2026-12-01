@@ -565,6 +565,10 @@ let ComandaPrinterService = ComandaPrinterService_1 = class ComandaPrinterServic
         const { buildParkingEntradaEscPos } = await Promise.resolve().then(() => __importStar(require('../parking/parking-escpos.builder')));
         return this.enviarPorRolConBuilder('factura', 'factura', (opts) => buildParkingEntradaEscPos(ticket, opts));
     }
+    async imprimirCobroParqueadero(ticket) {
+        const { buildParkingCobroEscPos } = await Promise.resolve().then(() => __importStar(require('../parking/parking-escpos.builder')));
+        return this.enviarPorRolConBuilder('factura', 'factura', (opts) => buildParkingCobroEscPos(ticket, opts));
+    }
     async imprimirDomicilio(ticket) {
         return this.enviarPorRolConBuilder('factura', 'factura', (opts) => (0, domicilio_escpos_builder_1.buildDomicilioEscPos)(ticket, opts));
     }

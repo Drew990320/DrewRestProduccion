@@ -400,6 +400,138 @@ let ParkingService = class ParkingService {
         });
         return mov.idMovimientoCaja;
     }
+    async restauranteNombre(tenantId) {
+        const row = await this.prisma.restaurante.findUnique({
+            where: { idRestaurante: tenantId },
+            select: { nombre: true },
+        });
+        return row?.nombre?.trim() || 'Parqueadero';
+    }
+    formatCop(n) {
+        return `$${Math.round(n).toLocaleString('es-CO')}`;
+    }
+    async reimprimirCobro(tenantId, body) {
+        await this.exigirModulo(tenantId);
+        const restaurante = await this.restauranteNombre(tenantId);
+        if (body.tipo === 'ticket') {
+            const pago = await this.prisma.parkingTicketPayment.findUnique({
+                where: { idPago: body.id_pago },
+            });
+            if (!pago)
+                throw new common_1.NotFoundException('Cobro no encontrado');
+            const ticket = await this.prisma.parkingTicket.findFirst({
+                where: { idTicket: pago.idTicket, idRestaurante: tenantId },
+            });
+            if (!ticket)
+                throw new common_1.NotFoundException('Cobro no encontrado');
+            const vehiculo = await this.prisma.parkingVehicle.findUnique({
+                where: { idVehiculo: ticket.idVehiculo },
+            });
+            const impresion = await this.printer.imprimirCobroParqueadero({
+                id_ticket: ticket.idTicket,
+                id_suscripcion: null,
+                restaurante,
+                placa: vehiculo?.placaCompleta || `Ticket ${ticket.idTicket}`,
+                monto: this.formatCop(Number(pago.monto)),
+                metodo: pago.metodo,
+                cobrado_en: pago.creadoEn,
+                reimpresion: true,
+            });
+            return { ok: true, impresion };
+        }
+        const pago = await this.prisma.parkingSubscriptionPayment.findUnique({
+            where: { idPago: body.id_pago },
+        });
+        if (!pago)
+            throw new common_1.NotFoundException('Cobro no encontrado');
+        const sub = await this.prisma.parkingSubscription.findFirst({
+            where: { idSuscripcion: pago.idSuscripcion, idRestaurante: tenantId },
+        });
+        if (!sub)
+            throw new common_1.NotFoundException('Cobro no encontrado');
+        const vehiculo = await this.prisma.parkingVehicle.findUnique({
+            where: { idVehiculo: sub.idVehiculo },
+        });
+        const impresion = await this.printer.imprimirCobroParqueadero({
+            id_ticket: null,
+            id_suscripcion: sub.idSuscripcion,
+            restaurante,
+            placa: vehiculo?.placaCompleta || `Plan ${sub.idSuscripcion}`,
+            monto: this.formatCop(Number(pago.monto)),
+            metodo: pago.metodo,
+            cobrado_en: pago.creadoEn,
+            reimpresion: true,
+        });
+        return { ok: true, impresion };
+    }
+    async reversarCobro(tenantId, idUsuario, body) {
+        await this.exigirModulo(tenantId);
+        if (body.tipo === 'ticket') {
+            const pago = await this.prisma.parkingTicketPayment.findUnique({
+                where: { idPago: body.id_pago },
+            });
+            if (!pago)
+                throw new common_1.NotFoundException('Cobro no encontrado');
+            const ticket = await this.prisma.parkingTicket.findFirst({
+                where: { idTicket: pago.idTicket, idRestaurante: tenantId },
+            });
+            if (!ticket)
+                throw new common_1.NotFoundException('Cobro no encontrado');
+            const pagado = Math.max(0, Number(ticket.pagado) - Number(pago.monto));
+            const otroAbierto = await this.prisma.parkingTicket.findFirst({
+                where: {
+                    idRestaurante: tenantId,
+                    idVehiculo: ticket.idVehiculo,
+                    idTicket: { not: ticket.idTicket },
+                    estado: { in: ['OPEN', 'PENDING_PAYMENT', 'PAID'] },
+                },
+            });
+            const reabrir = ticket.estado === 'CLOSED' && !otroAbierto;
+            await this.caja(tenantId, idUsuario, Number(pago.monto), `REVERSO PARKING_TICKET:${ticket.idTicket}`, 'salida_manual');
+            await this.prisma.parkingTicketPayment.delete({ where: { idPago: pago.idPago } });
+            await this.prisma.parkingTicket.update({
+                where: { idTicket: ticket.idTicket },
+                data: {
+                    pagado,
+                    estado: otroAbierto
+                        ? ticket.estado
+                        : pagado <= 0 || reabrir
+                            ? 'OPEN'
+                            : 'PENDING_PAYMENT',
+                    salidaEn: otroAbierto ? ticket.salidaEn : null,
+                },
+            });
+            await this.audit(tenantId, idUsuario, 'reverso_pago_ticket', {
+                idTicket: ticket.idTicket,
+                idPago: pago.idPago,
+                monto: Number(pago.monto),
+            });
+            return { ok: true };
+        }
+        const pago = await this.prisma.parkingSubscriptionPayment.findUnique({
+            where: { idPago: body.id_pago },
+        });
+        if (!pago)
+            throw new common_1.NotFoundException('Cobro no encontrado');
+        const sub = await this.prisma.parkingSubscription.findFirst({
+            where: { idSuscripcion: pago.idSuscripcion, idRestaurante: tenantId },
+        });
+        if (!sub)
+            throw new common_1.NotFoundException('Cobro no encontrado');
+        const pagado = Math.max(0, Number(sub.pagado) - Number(pago.monto));
+        await this.caja(tenantId, idUsuario, Number(pago.monto), `REVERSO PARKING_PLAN:${sub.idSuscripcion}`, 'salida_manual');
+        await this.prisma.parkingSubscriptionPayment.delete({ where: { idPago: pago.idPago } });
+        await this.prisma.parkingSubscription.update({
+            where: { idSuscripcion: sub.idSuscripcion },
+            data: { pagado, estado: pagado + 0.001 >= Number(sub.precio) ? sub.estado : 'PENDIENTE' },
+        });
+        await this.audit(tenantId, idUsuario, 'reverso_pago_plan', {
+            idSuscripcion: sub.idSuscripcion,
+            idPago: pago.idPago,
+            monto: Number(pago.monto),
+        });
+        return { ok: true };
+    }
     async pagarTicket(tenantId, idUsuario, idTicket, body) {
         await this.exigirModulo(tenantId);
         if (!(body.monto > 0) || !body.idempotencia) {

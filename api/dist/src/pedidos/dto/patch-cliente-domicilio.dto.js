@@ -15,6 +15,7 @@ class PatchClienteDomicilioDto {
     cliente_nombre;
     cliente_telefono;
     cliente_direccion;
+    cliente_texto_whatsapp;
 }
 exports.PatchClienteDomicilioDto = PatchClienteDomicilioDto;
 __decorate([
@@ -35,4 +36,10 @@ __decorate([
     (0, class_validator_1.MaxLength)(500),
     __metadata("design:type", Object)
 ], PatchClienteDomicilioDto.prototype, "cliente_direccion", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(2000),
+    __metadata("design:type", Object)
+], PatchClienteDomicilioDto.prototype, "cliente_texto_whatsapp", void 0);
 //# sourceMappingURL=patch-cliente-domicilio.dto.js.map

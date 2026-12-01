@@ -61,6 +61,12 @@ let ParkingController = class ParkingController {
     cotizar(tenantId, id, modo) {
         return this.parking.cotizar(tenantId, id, new Date(), modo);
     }
+    reimprimirCobro(tenantId, body) {
+        return this.parking.reimprimirCobro(tenantId, body);
+    }
+    reversarCobro(tenantId, req, body) {
+        return this.parking.reversarCobro(tenantId, req.user.idUsuario, body);
+    }
     pagar(tenantId, req, id, body) {
         return this.parking.pagarTicket(tenantId, req.user.idUsuario, id, body);
     }
@@ -209,6 +215,25 @@ __decorate([
     __metadata("design:paramtypes", [Number, Number, String]),
     __metadata("design:returntype", void 0)
 ], ParkingController.prototype, "cotizar", null);
+__decorate([
+    (0, common_1.Post)('payments/reprint'),
+    (0, roles_decorator_1.Roles)('admin', 'superadmin', 'cajero'),
+    __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number, Object]),
+    __metadata("design:returntype", void 0)
+], ParkingController.prototype, "reimprimirCobro", null);
+__decorate([
+    (0, common_1.Post)('payments/reverse'),
+    (0, roles_decorator_1.Roles)('admin', 'superadmin'),
+    __param(0, (0, current_tenant_decorator_1.CurrentTenantId)()),
+    __param(1, (0, common_1.Req)()),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number, Object, Object]),
+    __metadata("design:returntype", void 0)
+], ParkingController.prototype, "reversarCobro", null);
 __decorate([
     (0, common_1.Post)('tickets/:id/payments'),
     (0, roles_decorator_1.Roles)(...VENTA),

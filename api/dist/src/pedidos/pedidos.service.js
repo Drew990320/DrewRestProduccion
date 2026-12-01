@@ -15,6 +15,11 @@ const common_1 = require("@nestjs/common");
 const luxon_1 = require("luxon");
 const client_1 = require("@prisma/client");
 const prisma_service_1 = require("../prisma/prisma.service");
+function textoWhatsappDe(pedido) {
+    const texto = pedido.clienteTextoWhatsapp;
+    const limpio = texto?.trim();
+    return limpio ? limpio : null;
+}
 const pedidos_gateway_1 = require("./pedidos.gateway");
 const permisos_service_1 = require("../permisos/permisos.service");
 const roles_1 = require("@drewrest/shared-domain/roles");
@@ -558,10 +563,17 @@ let PedidosService = class PedidosService {
         return { impreso: false, en_cola: true };
     }
     encolarImpresionFactura(ticket, idPedido, conCopia = false, abrirCajon = false) {
-        return this.encolarImpresion(() => this.comandaPrinter.imprimirFacturaConCajon(ticket, {
-            conCopia,
-            abrirCajon,
-        }), 'factura', idPedido);
+        return this.encolarImpresion(async () => {
+            if (ticket.modo_servicio === 'para_llevar') {
+                const domicilio = await this.domicilioParaAnexarPrecuenta(idPedido);
+                if (domicilio)
+                    await this.comandaPrinter.imprimirDomicilio(domicilio);
+            }
+            return this.comandaPrinter.imprimirFacturaConCajon(ticket, {
+                conCopia,
+                abrirCajon,
+            });
+        }, 'factura', idPedido);
     }
     encolarAperturaCajonSiAplica(conEfectivo, idPedido) {
         if (!conEfectivo)
@@ -2498,6 +2510,86 @@ let PedidosService = class PedidosService {
             restaurantes: partes,
         };
     }
+    async cobrosParqueaderoResumen(tenantId, start, end) {
+        try {
+            const pagos = await this.prisma.parkingTicketPayment.findMany({
+                where: { creadoEn: { gte: start, lt: end } },
+                orderBy: { creadoEn: 'desc' },
+            });
+            const abonos = await this.prisma.parkingSubscriptionPayment.findMany({
+                where: { creadoEn: { gte: start, lt: end } },
+                orderBy: { creadoEn: 'desc' },
+            });
+            if (pagos.length === 0 && abonos.length === 0)
+                return [];
+            const tickets = pagos.length
+                ? await this.prisma.parkingTicket.findMany({
+                    where: {
+                        idRestaurante: tenantId,
+                        idTicket: { in: pagos.map((p) => p.idTicket) },
+                    },
+                })
+                : [];
+            const ticketPorId = new Map(tickets.map((t) => [t.idTicket, t]));
+            const subs = abonos.length
+                ? await this.prisma.parkingSubscription.findMany({
+                    where: {
+                        idRestaurante: tenantId,
+                        idSuscripcion: { in: abonos.map((p) => p.idSuscripcion) },
+                    },
+                })
+                : [];
+            const subPorId = new Map(subs.map((s) => [s.idSuscripcion, s]));
+            const vehiculoIds = [
+                ...tickets.map((t) => t.idVehiculo),
+                ...subs.map((s) => s.idVehiculo),
+            ];
+            const vehiculos = vehiculoIds.length
+                ? await this.prisma.parkingVehicle.findMany({
+                    where: { idVehiculo: { in: vehiculoIds } },
+                })
+                : [];
+            const placa = new Map(vehiculos.map((v) => [v.idVehiculo, v.placaCompleta]));
+            const deTickets = pagos.flatMap((p) => {
+                const t = ticketPorId.get(p.idTicket);
+                if (!t)
+                    return [];
+                return [
+                    {
+                        tipo: 'ticket',
+                        id_pago: p.idPago,
+                        id_ticket: p.idTicket,
+                        id_suscripcion: null,
+                        placa: placa.get(t.idVehiculo) || `Ticket ${t.idTicket}`,
+                        monto: Number(p.monto),
+                        metodo: p.metodo,
+                        creado_en: p.creadoEn.toISOString(),
+                    },
+                ];
+            });
+            const dePlanes = abonos.flatMap((p) => {
+                const s = subPorId.get(p.idSuscripcion);
+                if (!s)
+                    return [];
+                return [
+                    {
+                        tipo: 'plan',
+                        id_pago: p.idPago,
+                        id_ticket: null,
+                        id_suscripcion: p.idSuscripcion,
+                        placa: placa.get(s.idVehiculo) || `Plan ${s.idSuscripcion}`,
+                        monto: Number(p.monto),
+                        metodo: p.metodo,
+                        creado_en: p.creadoEn.toISOString(),
+                    },
+                ];
+            });
+            return [...deTickets, ...dePlanes].sort((a, b) => a.creado_en < b.creado_en ? 1 : -1);
+        }
+        catch {
+            return [];
+        }
+    }
     async calcularResumenDiario(fecha, opts, tenantId = tenant_constants_1.DEFAULT_TENANT_ID) {
         const incluirLineas = opts?.incluirLineas === true;
         const idUnidad = await this.idUnidadCaja(tenantId, opts?.id_unidad);
@@ -2548,7 +2640,13 @@ let PedidosService = class PedidosService {
                     usuario: { select: { nombre: true, apellido: true } },
                     pedido: {
                         include: {
-                            mesa: { select: { numero: true } },
+                            mesa: {
+                                select: {
+                                    numero: true,
+                                    idTienda: true,
+                                    tienda: { select: { nombre: true, etiqueta: true } },
+                                },
+                            },
                             detalles: {
                                 select: {
                                     idDetalle: true,
@@ -2591,7 +2689,13 @@ let PedidosService = class PedidosService {
                     usuario: { select: { nombre: true, apellido: true } },
                     pedido: {
                         include: {
-                            mesa: { select: { numero: true } },
+                            mesa: {
+                                select: {
+                                    numero: true,
+                                    idTienda: true,
+                                    tienda: { select: { nombre: true, etiqueta: true } },
+                                },
+                            },
                         },
                     },
                 },
@@ -2683,6 +2787,10 @@ let PedidosService = class PedidosService {
                 id_factura: f.idFactura,
                 id_pedido: f.pedido.idPedido,
                 mesa_numero: f.pedido.mesa.numero,
+                id_tienda: f.pedido.mesa.idTienda ?? f.pedido.idTienda ?? null,
+                tienda_nombre: f.pedido.mesa.tienda?.etiqueta?.trim() ||
+                    f.pedido.mesa.tienda?.nombre?.trim() ||
+                    null,
                 pedido_estado: f.pedido.estado,
                 mesero: `${f.usuario.nombre} ${f.usuario.apellido}`.trim(),
                 subtotal: Number(f.subtotal),
@@ -2873,6 +2981,7 @@ let PedidosService = class PedidosService {
             total_mesas_atendidas: mesas.length,
             mesas,
             pedidos_detalle: pedidosDetalle,
+            parqueadero_cobros: await this.cobrosParqueaderoResumen(tenantId, start, end),
             monto_base_efectivo: montoBaseEfectivo,
             monto_base_cierre_efectivo: montoBaseCierreEfectivo,
             monto_arqueo_efectivo: montoArqueoEfectivo,
@@ -5225,6 +5334,9 @@ let PedidosService = class PedidosService {
                 ...(dto.cliente_direccion !== undefined
                     ? { clienteDireccion: limpio(dto.cliente_direccion, 500) }
                     : {}),
+                ...(dto.cliente_texto_whatsapp !== undefined
+                    ? { clienteTextoWhatsapp: limpio(dto.cliente_texto_whatsapp, 2000) }
+                    : {}),
             },
         });
         this.emit(idPedido, pedido.idMesa, pedido.idUsuario, pedido.idRestaurante);
@@ -5255,7 +5367,9 @@ let PedidosService = class PedidosService {
             cliente_nombre: pedido.clienteNombre ?? null,
             cliente_telefono: pedido.clienteTelefono ?? null,
             cliente_direccion: pedido.clienteDireccion ?? null,
-            texto_libre: opts.texto_libre?.trim() ? opts.texto_libre.trim().slice(0, 2000) : null,
+            texto_libre: opts.texto_libre?.trim()
+                ? opts.texto_libre.trim().slice(0, 2000)
+                : textoWhatsappDe(pedido),
             emitida_en: new Date().toISOString(),
         };
         const impresion = this.encolarImpresion(() => this.comandaPrinter.imprimirDomicilio(ticket), 'factura', idPedido);
@@ -7060,6 +7174,11 @@ let PedidosService = class PedidosService {
             throw new common_1.NotFoundException('Factura no encontrada en este pedido');
         }
         const ticket = this.construirTicketFactura(completo, target.id_factura, true);
+        if (ticket.modo_servicio === 'para_llevar') {
+            const domicilio = await this.domicilioParaAnexarPrecuenta(idPedido);
+            if (domicilio)
+                await this.comandaPrinter.imprimirDomicilio(domicilio);
+        }
         const impresion = await this.comandaPrinter.imprimirFactura(ticket);
         this.emitirAlertaImpresora(impresion, 'factura', idPedido);
         return {
@@ -7079,6 +7198,11 @@ let PedidosService = class PedidosService {
             throw new common_1.ConflictException('Este pedido no tiene facturas');
         }
         const ticket = this.construirTicketPedidoTotal(completo, true);
+        if (ticket.modo_servicio === 'para_llevar') {
+            const domicilio = await this.domicilioParaAnexarPrecuenta(idPedido);
+            if (domicilio)
+                await this.comandaPrinter.imprimirDomicilio(domicilio);
+        }
         const impresion = await this.comandaPrinter.imprimirFactura(ticket);
         this.emitirAlertaImpresora(impresion, 'factura', idPedido);
         return {
@@ -7235,12 +7359,48 @@ let PedidosService = class PedidosService {
         }
         const ticket = await this.construirTicketPrecuentaDesdeDto(idPedido, dto);
         const conCopia = dto.factura_con_copia === true;
-        const impresion = this.encolarImpresionFactura(ticket, idPedido, conCopia);
+        const domicilio = ticket.modo_servicio === 'para_llevar'
+            ? await this.domicilioParaAnexarPrecuenta(idPedido)
+            : null;
+        const impresion = this.encolarImpresion(async () => {
+            if (domicilio)
+                await this.comandaPrinter.imprimirDomicilio(domicilio);
+            return this.comandaPrinter.imprimirFacturaConCajon(ticket, {
+                conCopia,
+            });
+        }, 'factura', idPedido);
         return {
             ok: true,
             id_pedido: idPedido,
             impresion_precuenta: impresion,
             factura_con_copia: conCopia,
+        };
+    }
+    async domicilioParaAnexarPrecuenta(idPedido) {
+        const pedido = await this.prisma.pedido.findUnique({
+            where: { idPedido },
+            include: { mesa: true, usuario: true },
+        });
+        if (!pedido || pedido.modoServicio !== 'para_llevar')
+            return null;
+        const cfg = await this.prisma.configRestaurante.findUnique({
+            where: { idRestaurante: pedido.idRestaurante ?? tenant_constants_1.DEFAULT_TENANT_ID },
+            select: { precuentaAnexarDomicilio: true },
+        });
+        if (!cfg?.precuentaAnexarDomicilio)
+            return null;
+        const tenantId = pedido.idRestaurante ?? tenant_constants_1.DEFAULT_TENANT_ID;
+        const cachedOp = (0, config_operativa_cache_1.getCachedConfigOperativaRow)(tenantId);
+        return {
+            id_pedido: pedido.idPedido,
+            mesa_etiqueta: (0, comanda_ticket_1.etiquetaMesaComanda)(pedido.mesa.numero, cachedOp),
+            mesero: `${pedido.usuario.nombre} ${pedido.usuario.apellido}`.trim(),
+            forzar_blanco: false,
+            cliente_nombre: pedido.clienteNombre ?? null,
+            cliente_telefono: pedido.clienteTelefono ?? null,
+            cliente_direccion: pedido.clienteDireccion ?? null,
+            texto_libre: textoWhatsappDe(pedido),
+            emitida_en: new Date().toISOString(),
         };
     }
     async construirTicketPrecuentaDesdeDto(idPedido, dto) {
@@ -10009,6 +10169,7 @@ let PedidosService = class PedidosService {
             cliente_nombre: p.clienteNombre ?? null,
             cliente_telefono: p.clienteTelefono ?? null,
             cliente_direccion: p.clienteDireccion ?? null,
+            cliente_texto_whatsapp: textoWhatsappDe(p),
             origen_autoservicio: Boolean(p.origenAutoservicio),
             listo_para_cobro_autoservicio: Boolean(p.listoParaCobroAutoservicio),
             etiquetas_promocion: this.etiquetasPromocionPedido(p),

@@ -106,6 +106,7 @@ let ConfigRestauranteService = class ConfigRestauranteService {
             precuenta_mostrar_vuelto: row.precuentaMostrarVuelto,
             precuenta_mostrar_propina: row.precuentaMostrarPropina,
             precuenta_mostrar_gracias: row.precuentaMostrarGracias,
+            precuenta_anexar_domicilio: row.precuentaAnexarDomicilio,
             etiqueta_descuento_sopas: row.etiquetaDescuentoSopas,
             etiqueta_descuento_muleros: row.etiquetaDescuentoMuleros,
             factura_prefijo: row.facturaPrefijo,
@@ -302,6 +303,7 @@ let ConfigRestauranteService = class ConfigRestauranteService {
                 precuentaMostrarVuelto: dto.precuenta_mostrar_vuelto ?? true,
                 precuentaMostrarPropina: dto.precuenta_mostrar_propina ?? true,
                 precuentaMostrarGracias: dto.precuenta_mostrar_gracias ?? true,
+                precuentaAnexarDomicilio: dto.precuenta_anexar_domicilio ?? false,
                 etiquetaDescuentoSopas: dto.etiqueta_descuento_sopas?.trim() || 'Descuento sopas',
                 etiquetaDescuentoMuleros: dto.etiqueta_descuento_muleros?.trim() ||
                     'Descuento clientes especiales',
@@ -416,6 +418,9 @@ let ConfigRestauranteService = class ConfigRestauranteService {
                     : {}),
                 ...(dto.precuenta_mostrar_gracias !== undefined
                     ? { precuentaMostrarGracias: dto.precuenta_mostrar_gracias }
+                    : {}),
+                ...(dto.precuenta_anexar_domicilio !== undefined
+                    ? { precuentaAnexarDomicilio: dto.precuenta_anexar_domicilio }
                     : {}),
                 ...(dto.etiqueta_descuento_sopas !== undefined
                     ? { etiquetaDescuentoSopas: dto.etiqueta_descuento_sopas.trim() }

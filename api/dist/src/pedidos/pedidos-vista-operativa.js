@@ -158,6 +158,7 @@ function serializarPedidoVistaOperativa(p, opts) {
         cliente_nombre: p.clienteNombre ?? null,
         cliente_telefono: p.clienteTelefono ?? null,
         cliente_direccion: p.clienteDireccion ?? null,
+        cliente_texto_whatsapp: p.clienteTextoWhatsapp?.trim() || null,
         mesero: {
             id: p.usuario.idUsuario,
             nombre: p.usuario.nombre,
